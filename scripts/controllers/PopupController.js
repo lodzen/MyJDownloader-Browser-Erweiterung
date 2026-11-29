@@ -216,7 +216,7 @@ angular.module('myjdWebextensionApp')
                     console.log('Popup: Login successful, notifying service worker');
                     $timeout(function () {
                         $scope.state.isConnecting = false;
-                        if (result !== undefined && result.error === undefined) {
+                        if (!result || result.error === undefined) {
                             $scope.state.isInitializing = false;
                             $scope.state.loading = false;
                             $scope.state.isLoggedIn = true;

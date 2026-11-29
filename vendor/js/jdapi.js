@@ -1268,11 +1268,18 @@ define("deviceController", ["device"], function (JDAPIDevice) {
                     var def = $.Deferred();
                     pingPromises.push(def);
                     var localURL;
-                    var unknownProtocol = window.location.protocol === undefined || (window.location.protocol !== "https:" && window.location.protocol !== "http:");
-                    if (unknownProtocol || window.location.protocol === "https:") {
+                    var pageProtocol = window.location.protocol;
+                    var isExtensionPage = pageProtocol === "chrome-extension:" || pageProtocol === "moz-extension:" || pageProtocol === "safari-web-extension:";
+                    var unknownProtocol = pageProtocol === undefined || (pageProtocol !== "https:" && pageProtocol !== "http:");
+                    if (isExtensionPage) {
+                        // Extension pages may use plain HTTP with host permissions -
+                        // avoids the mydns wildcard-DNS lookup, which fails behind
+                        // DNS-rebinding-protected resolvers (e.g. many routers).
+                        localURL = "http://" + deviceAddress.ip + ":" + deviceAddress.port;
+                    } else if (unknownProtocol || pageProtocol === "https:") {
                         // dyndns service for wildcard certificate
                         localURL = "https://" + deviceAddress.ip.replace(new RegExp("\\.", 'g'), "-") + ".mydns.jdownloader.org:" + deviceAddress.port;
-                    } else if (window.location.protocol && window.location.protocol === "http:") {
+                    } else if (window.location.protocol && pageProtocol === "http:") {
                         localURL = "http://" + deviceAddress.ip + ":" + deviceAddress.port;
                     }
 
