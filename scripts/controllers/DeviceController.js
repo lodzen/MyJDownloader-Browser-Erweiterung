@@ -31,6 +31,9 @@ angular.module('myjdWebextensionApp')
 
         BackgroundScriptService.onDevicePoll($scope.device.id, function (data) {
             if (data && data.data && !data.error) {
+                digestNow(function () {
+                    $scope.deviceOffline = false;
+                });
                 deviceCtrl.rawStatus = data.result;
                 var result = {};
                 if (data.data.eta && data.data.eta > 0) {
@@ -62,15 +65,26 @@ angular.module('myjdWebextensionApp')
                     $scope.deviceStatus = result;
                 });
             } else if (data && data.error) {
+                digestNow(function () {
+                    $scope.deviceOffline = data.error && data.error.type === 'OFFLINE';
+                });
                 handleApiError(data.error);
             }
         });
 
         reset();
 
-        BackgroundScriptService.devicePoll($scope.device);
+        BackgroundScriptService.devicePoll($scope.device).catch(function () {});
+        var offlineTickCount = 0;
         var intervalPromise = $interval(function () {
-            BackgroundScriptService.devicePoll($scope.device);
+            if ($scope.deviceOffline) {
+                // device is offline - probe rarely instead of hammering every 2s
+                offlineTickCount = (offlineTickCount + 1) % 15;
+                if (offlineTickCount !== 0) {
+                    return;
+                }
+            }
+            BackgroundScriptService.devicePoll($scope.device).catch(function () {});
         }, 2000);
 
         $scope.start = function () {

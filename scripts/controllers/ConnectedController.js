@@ -72,7 +72,7 @@ angular.module('myjdWebextensionApp')
                 $timeout(function () {
                     $scope.initializing = false;
                     var apiError = ApiErrorService.createApiError(e && e.error ? e.error : e);
-                    if (apiError && (apiError.type === 'NOT_CONNECTED' || apiError.type === 'AUTH_FAILED' || apiError.type === 'TOKEN_INVALID')) {
+                    if (apiError && (apiError.type === 'NOT_CONNECTED' || apiError.type === 'AUTH_FAILED' || apiError.type === 'TOKEN_INVALID' || apiError.type === 'OFFLINE')) {
                         // No active session (or it just expired/was logged out) -
                         // session-change switches to login view.
                         return;
@@ -168,7 +168,7 @@ angular.module('myjdWebextensionApp')
         BackgroundScriptService.onApiError(function (error) {
             $timeout(function () {
                 var errorType = error && error.data && error.data.error && error.data.error.type;
-                if (errorType === "NOT_CONNECTED" || errorType === "AUTH_FAILED" || errorType === "TOKEN_INVALID") {
+                if (errorType === "NOT_CONNECTED" || errorType === "AUTH_FAILED" || errorType === "TOKEN_INVALID" || errorType === "OFFLINE") {
                     // No active session (or it just became invalid, e.g. after
                     // logout) - the session-change handlers already switch to
                     // the login view, nothing useful to display.
