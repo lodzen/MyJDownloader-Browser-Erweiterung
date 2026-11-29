@@ -116,10 +116,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => {
-  delete REQUEST_QUEUE[tabId];
-  persistQueue();
-});
+// Queued requests intentionally survive tab closure: the add-links flow is
+// decoupled from the triggering page, so the user must still be able to send
+// a captured package after the Click'n'Load trigger tab is gone. Requests
+// are only removed by explicit send/cancel/remove actions.
 
 // Keyboard commands
 if (chrome.commands !== undefined) {
@@ -1265,9 +1265,10 @@ function handleToolbarMessage(message, sender, sendResponse) {
       return false;
     }
     case 'tab-contentscript-injected':
-      if (sender.tab && sender.tab.id !== undefined) {
-        delete REQUEST_QUEUE[sender.tab.id];
-      }
+      // The toolbar content script loads on every page - the request queue
+      // must NOT be cleared here. Queued CNL/link requests are cached
+      // deliberately so the user can still pick a target device and adjust
+      // options after the triggering page reloaded or was closed.
       sendResponse({});
       return false;
     case 'close-in-page-toolbar': {
