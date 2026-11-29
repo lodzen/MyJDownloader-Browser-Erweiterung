@@ -268,33 +268,6 @@ angular.module('myjdWebextensionApp')
                 return { result: result, error: error };
             }
 
-            this.sendFeedback = function (prefill) {
-                var sendFeedbackDef = $.Deferred();
-                var prefill = prefill || "";
-                $http({
-                    method: 'GET',
-                    url: '/manifest.json'
-                }).then(function successCallback(response) {
-                    if (response && response.data) {
-                        var manifest = response.data;
-                        prefill = "[WEB EXTENSION] Version " + manifest.version + "\n" + prefill;
-                    } else {
-                        prefill = "\n\nFAILED TO PARSE manifest.json\n\n" + prefill;
-                    }
-                    prefill = createBrowserDebugInfo().toString() + "\n\n" + prefill;
-                    internalSendFeedback(prefill).done(sendFeedbackDef.resolve).fail(sendFeedbackDef.reject);
-                }, function errorCallback(response) {
-                    prefill = "\n\nFAILED TO READ manifest.json\n\n" + createBrowserDebugInfo().toString() + "\n\n" + prefill;
-                    internalSendFeedback(prefill).done(sendFeedbackDef.resolve).fail(sendFeedbackDef.reject);
-                });
-
-                return sendFeedbackDef;
-            };
-
-            function internalSendFeedback(feedback) {
-                return myjdService.api.feedback(feedback);
-            }
-
             //source: http://stackoverflow.com/questions/11219582/how-to-detect-my-browser-version-and-operating-system-using-javascript
             function createBrowserDebugInfo() {
                 var os = "Unknown OS";

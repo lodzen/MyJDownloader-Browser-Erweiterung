@@ -3,7 +3,6 @@
 angular.module('myjdWebextensionApp')
     .service('StorageService', [
         function () {
-            this.STORAGE_FEEDBACK_MSG_DRAFT = "STORAGE_FEEDBACK_MSG_DRAFT";
             this.STORAGE_DEVICE_LIST_KEY = "CACHED_DEVICE_LIST";
             this.ADD_LINK_CACHED_OPTIONS = "ADD_LINK_CACHED_OPTIONS";
             this.ADD_LINK_CACHED_HISTORY = "ADD_LINK_CACHED_HISTORY";

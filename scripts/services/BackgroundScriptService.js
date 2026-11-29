@@ -148,17 +148,6 @@ angular.module('myjdWebextensionApp')
             return sendJsonDeviceRequest(device, "/linkgrabberv2/addLinks", addLinkQuery);
         }
 
-        function sendFeedback(message) {
-            return $q(function (resolve, reject) {
-                myjd.sendFeedback(message).done(function (response) {
-                    resolve(response);
-                }).fail(function (error) {
-                    notifyApiError(error);
-                    reject(error);
-                });
-            });
-        }
-
         function addCnl(device, addCnlQuery) {
             return sendJsonDeviceRequest(device, "/flash/addcnl", addCnlQuery);
         }
@@ -288,6 +277,5 @@ angular.module('myjdWebextensionApp')
         this.onDeviceListChanged = onDeviceListChanged;
         this.onDevicePoll = onDevicePoll;
         this.devicePoll = devicePoll;
-        this.sendFeedback = sendFeedback;
         this.sendApiRequest = sendApiRequest;
     }]);

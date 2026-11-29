@@ -317,9 +317,8 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "    </div>\n" +
     "    <div ng-if=\"((state.error.message && state.error.message.length > 0)  === true)\" class=\"errorMessage\"\n" +
     "        id=\"errorMessage\">\n" +
-    "        {{state.error.message || \"Sorry, there was an error\"}}<span ng-if=\"state.error.link\">&nbsp;<a\n" +
-    "                href=\"{{state.error.link}}\" target=\"_blank\">Click here</a>.</p></span><span\n" +
-    "            ng-if=\"state.error.log\">&nbsp;<a ng-click=\"sendError(state.error.raw)\">Send a log to us</a>.</p></span>\n" +
+    "        {{state.error.message || \"Unknown error\"}}<span ng-if=\"state.error.link\">&nbsp;<a\n" +
+    "                href=\"{{state.error.link}}\" target=\"_blank\">Click here</a>.</p></span>\n" +
     "    </div>\n" +
     "    <div ng-if=\"(state.successMessage && state.successMessage.length > 0) === true\" class=\"successMessage\"\n" +
     "        id=\"successMessage\">{{state.successMessage}}\n" +
@@ -730,11 +729,6 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "            | translate}}\"\n" +
     "               ng-class=\"{'selected': isShowingSettings()}\"><i\n" +
     "                class=\"fa fa-cog\" aria-hidden=\"true\"></i></a></li>\n" +
-    "        <li><a ng-click=\"toggleFeedbackPanel()\" ng-class=\"{'selected': isShowingFeedbackPanel()}\" title=\"{{'menu_entry_send_feedback'\n" +
-    "            | translate}}\"><i\n" +
-    "                class=\"fa fa-envelope\"\n" +
-    "                aria-hidden=\"true\"></i></a>\n" +
-    "        </li>\n" +
     "        <li><a title=\"Logout\" ng-click=\"reallyLogout()\"><i class=\"fa fa-sign-out\" aria-hidden=\"true\"></i></a></li>\n" +
     "        <li><a title=\"Toggle theme\" ng-click=\"toggleTheme()\"><i class=\"fa\"\n" +
     "                ng-class=\"{'fa-sun-o': theme === 'dark', 'fa-moon-o': theme !== 'dark'}\"\n" +
@@ -750,32 +744,6 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "            <div class=\"loadingMessage\"><b>{{'ui_loading_connecting' | translate}}</b></div>\n" +
     "        </div>\n" +
     "        <div class=\"clearfix\"></div>\n" +
-    "        <form name=\"feedbackForm\" class=\"container feedbackPanel appear card\" ng-if=\"showFeedbackPanel\" novalidate>\n" +
-    "\n" +
-    "            <div class=\"header\"><b>Feedback:</b><a\n" +
-    "                    ng-click=\"toggleFeedbackPanel()\"><i\n" +
-    "                    class=\"fa fa-times\"\n" +
-    "                    aria-hidden=\"true\"></i></a><a class=\"clearAction\" ng-if=\"!feedback.sending\"\n" +
-    "                                                  ng-click=\"clearFeedback()\"><i\n" +
-    "                    class=\"fa fa-trash\"\n" +
-    "                    aria-hidden=\"true\"></i>&nbsp;{{'ui_feedback_clear' | translate}}</a></div>\n" +
-    "            <div class=\"clearfix\"></div>\n" +
-    "            <textarea ng-disabled=\"feedback.sending || feedback.success\" ng-model=\"feedback.msg\" name=\"feedback\"\n" +
-    "                      ng-maxlength=\"feedback.max\"\n" +
-    "                      required></textarea>\n" +
-    "            <small class=\"charleftCounter\" ng-class=\"{'error':feedbackForm.feedback.$error.maxlength}\">{{feedback.msg\n" +
-    "                ? (feedback.max - feedback.msg.length) : (feedbackForm.feedback.$error.maxlength ? 0 : feedback.max)}}\n" +
-    "                {{'ui_feedback_chars_left' | translate}}\n" +
-    "            </small>\n" +
-    "            <div class=\"actions\">\n" +
-    "                <button ng-click=\"sendFeedback(feedback.msg)\"\n" +
-    "                        ng-disabled=\"feedback.sending || feedback.success || !feedbackForm.$valid\"\n" +
-    "                        class=\"xbutton\">{{'ui_feedback_button_send' | translate}}\n" +
-    "                </button>\n" +
-    "            </div>\n" +
-    "            <span class=\"feedbackRequestStatus\" ng-if=\"feedback.success\" class=\"appear\"><b>{{'ui_feedback_thank_you' | translate}}</b></span>\n" +
-    "            <span class=\"feedbackRequestStatus\" ng-if=\"feedback.sending\" class=\"appear\"><b>{{'ui_feedback_sending' | translate}}</b></span>\n" +
-    "        </form>\n" +
     "        <div class=\"clearfix\"></div>\n" +
     "        <div class=\"grabber-running-container\" ng-if=\"autoGrabberState.isActive\">\n" +
     "            <p style=\"margin: 8px;font-weight:bold;font-size: 1.16em;\">{{'ui_autograbber_running' | translate}} <a\n" +
@@ -794,9 +762,8 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "            <div ng-show=\"state.error !== undefined && state.error.message !== undefined\"\n" +
     "                 class=\"errorContainer errorMessage\"\n" +
     "                 id=\"errorMessage\">\n" +
-    "                {{state.error.message.message || \"Sorry, there was an error\"}}<span ng-if=\"state.error.link\">&nbsp;<a\n" +
-    "                    href=\"{{state.error.link}}\" target=\"_blank\">Click here</a>.</p></span><span ng-if=\"state.error.log\">&nbsp;<a\n" +
-    "                    ng-click=\"sendError(state.error.raw)\">Send a log to us</a>.</p></span>\n" +
+    "                {{state.error.message.message || state.error.message.type || state.error.message || \"Unknown error\"}}<span ng-if=\"state.error.link\">&nbsp;<a\n" +
+    "                    href=\"{{state.error.link}}\" target=\"_blank\">Click here</a>.</p></span>\n" +
     "            </div>\n" +
     "            <div ng-show=\"(state.successMessage && state.successMessage.length > 0) === true\"\n" +
     "                 class=\"successMessage\"\n" +

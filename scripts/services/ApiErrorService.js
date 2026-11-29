@@ -128,9 +128,13 @@ angular.module('myjdWebextensionApp')
                     raw: e
                 };
             } else if (e.status && e.status === -1 && e.type) {
-                return {message: e.type, log: true, raw: e};
+                return {message: e.type, raw: e};
             } else {
-                return {message: ExtensionI18nService.getMessage("api_error_generic"), log: true, raw: e};
+                var genericMessage = ExtensionI18nService.getMessage("api_error_generic");
+                if (e && e.type && e.type !== "UNKNOWN") {
+                    genericMessage += " (" + e.type + ")";
+                }
+                return {message: genericMessage, type: e && e.type, raw: e};
             }
         };
 
@@ -147,6 +151,9 @@ angular.module('myjdWebextensionApp')
                             return this.SERVER_ERROR[responseJSON.type];
                         } else if (this.DEVICE_ERROR[responseJSON.type] && this.DEVICE_ERROR[responseJSON.type].status === e.status) {
                             return this.DEVICE_ERROR[responseJSON.type];
+                        } else if (responseJSON.type) {
+                            // typed error without a readable mapping - keep the real type
+                            return new ApiError(e.status, responseJSON.type);
                         }
                     } catch (parseError) {
                         // JSON parsing failed - might be HTML error page
@@ -167,6 +174,11 @@ angular.module('myjdWebextensionApp')
                     } else if (this.DEVICE_ERROR[e.status]) {
                         return this.DEVICE_ERROR[e.status];
                     }
+                }
+                if (e.type) {
+                    // typed error we don't have a readable mapping for -
+                    // keep the real type instead of collapsing to UNKNOWN
+                    return new ApiError(e.status === undefined ? -1 : e.status, e.type);
                 }
             }
             return this.CLIENT_UNKNOWN_ERROR;

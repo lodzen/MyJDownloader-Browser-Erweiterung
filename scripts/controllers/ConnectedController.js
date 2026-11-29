@@ -105,16 +105,8 @@ angular.module('myjdWebextensionApp')
         $scope.clipboardHistoryDisabled = false; // TODO: user settings
         $scope.initializing = false;
         $scope.state.error = {};
-        $scope.showFeedbackPanel = false;
         $scope.showClipboardHistory = false;
         $scope.clipboardHistorySupported = document.queryCommandSupported('copy') && document.queryCommandSupported('paste');
-
-        $scope.feedback = {
-            msg: "",
-            max: 2000,
-            sending: false,
-            success: false
-        };
 
         $scope.logout = function () {
             BackgroundScriptService.logout().then(function (result) {
@@ -127,45 +119,6 @@ angular.module('myjdWebextensionApp')
         $scope.reallyLogout = function () {
             $timeout(function () {
                 $scope.reallyLogoutDialogShown = !$scope.reallyLogoutDialogShown;
-            });
-        };
-
-        $scope.sendError = function (rawError) {
-            var prefill = "[API REQUEST ERROR]\n";
-            prefill += "" + JSON.stringify(rawError);
-            internalSendFeedback(prefill);
-        };
-
-        $scope.sendFeedback = function (msg) {
-            $timeout(function () {
-                $scope.feedback.sending = true;
-            });
-            internalSendFeedback(msg);
-        };
-
-        function internalSendFeedback(msg) {
-            BackgroundScriptService.sendFeedback(msg).then(function () {
-                $timeout(function () {
-                    $scope.feedback.success = true;
-                    $scope.feedback.sending = false;
-                    storageService.set(storageService.STORAGE_FEEDBACK_MSG_DRAFT, "");
-                    $timeout(function () {
-                        $scope.toggleFeedbackPanel();
-                    }, 2000);
-                });
-            }).catch(function (e) {
-                $timeout(function () {
-                    $scope.state.error.message = ApiErrorService.createReadableApiError(ApiErrorService.createApiError(e));
-                    $scope.feedback.success = false;
-                    $scope.feedback.sending = false;
-                }, 2000)
-            });
-        }
-
-        $scope.clearFeedback = function () {
-            $timeout(function () {
-                $scope.feedback.msg = "";
-                storageService.set(storageService.STORAGE_FEEDBACK_MSG_DRAFT, "");
             });
         };
 
@@ -190,30 +143,10 @@ angular.module('myjdWebextensionApp')
             }, 0)
         };
 
-        $scope.toggleFeedbackPanel = function () {
-            $timeout(function () {
-                $scope.showFeedbackPanel = $scope.showFeedbackPanel === false ? true : false;
-                $scope.feedback.success = false;
-                $scope.feedback.sending = false;
-                $scope.feedback.msg = "";
-                storageService.get(storageService.STORAGE_FEEDBACK_MSG_DRAFT, function (result) {
-                    if (result && result.STORAGE_FEEDBACK_MSG_DRAFT && result.STORAGE_FEEDBACK_MSG_DRAFT.length > 0) {
-                        $timeout(function () {
-                            $scope.feedback.msg = result.STORAGE_FEEDBACK_MSG_DRAFT;
-                        });
-                    }
-                });
-            }, 0);
-        };
-
         /*$scope.stopAutoGrabber = function () {
             ExtensionMessagingService.sendMessage("autograbber", "stop");
             checkAutograbberRunning();
         };*/
-
-        $scope.isShowingFeedbackPanel = function () {
-            return $scope.showFeedbackPanel;
-        };
 
         $scope.isShowingClipboard = function () {
             return $scope.viewstate === viewStates.CLIPBOARD;
@@ -226,16 +159,6 @@ angular.module('myjdWebextensionApp')
         $scope.isShowingSettings = function () {
             return $scope.viewstate === viewStates.SETTINGS;
         };
-
-        $scope.$watch(function (scope) {
-            return scope.feedback.msg;
-        }, function (newValue, oldValue) {
-            if (newValue && newValue !== oldValue) {
-                if (newValue && newValue.length > 0) {
-                    storageService.set(storageService.STORAGE_FEEDBACK_MSG_DRAFT, newValue);
-                }
-            }
-        });
 
         BackgroundScriptService.onDeviceListChanged(function (request) {
             onDeviceListResult(request);

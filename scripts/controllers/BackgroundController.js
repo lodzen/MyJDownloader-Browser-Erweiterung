@@ -413,18 +413,6 @@ angular.module('myjdWebextensionApp')
         });
       });
 
-      ExtensionMessagingService.addListener("myjd-toolbar", "send-feedback", function (request, sender, sendResponse) {
-        if (request.data && request.data.message) {
-          myjdClientFactory.get().sendFeedback(request.data.message).done(function () {
-            sendResponse({});
-          }).fail(function (e) {
-            sendResponse({ error: e });
-          });
-        } else {
-          sendResponse({ error: "Invalid request" });
-        }
-      });
-
       ExtensionMessagingService.addListener("myjd-toolbar", "add-link", function (request, sender, sendResponse) {
         if (request.data && request.data.query && request.data.device) {
           remoteAddLink(request.data.device, request.data.query).then(function () {
