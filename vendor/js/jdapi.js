@@ -1268,23 +1268,34 @@ define("deviceController", ["device"], function (JDAPIDevice) {
                     var def = $.Deferred();
                     pingPromises.push(def);
                     var localURL;
-                    var pageProtocol = window.location.protocol;
-                    var isExtensionPage = pageProtocol === "chrome-extension:" || pageProtocol === "moz-extension:" || pageProtocol === "safari-web-extension:";
-                    var unknownProtocol = pageProtocol === undefined || (pageProtocol !== "https:" && pageProtocol !== "http:");
-                    if (isExtensionPage) {
-                        // Extension pages may use plain HTTP with host permissions -
-                        // avoids the mydns wildcard-DNS lookup, which fails behind
-                        // DNS-rebinding-protected resolvers (e.g. many routers).
-                        localURL = "http://" + deviceAddress.ip + ":" + deviceAddress.port;
-                    } else if (unknownProtocol || pageProtocol === "https:") {
+                    var unknownProtocol = window.location.protocol === undefined || (window.location.protocol !== "https:" && window.location.protocol !== "http:");
+                    if (unknownProtocol || window.location.protocol === "https:") {
                         // dyndns service for wildcard certificate
                         localURL = "https://" + deviceAddress.ip.replace(new RegExp("\\.", 'g'), "-") + ".mydns.jdownloader.org:" + deviceAddress.port;
-                    } else if (window.location.protocol && pageProtocol === "http:") {
+                    } else if (window.location.protocol && window.location.protocol === "http:") {
                         localURL = "http://" + deviceAddress.ip + ":" + deviceAddress.port;
+                    }
+
+                    // Direct connections are impossible when the resolver blocks
+                    // the mydns wildcard domain (common DNS-rebinding protection).
+                    // Back off for a while after a failed probe instead of spamming
+                    // failing requests on every device list refresh. The failure
+                    // cooldown is shared across extension pages via localStorage.
+                    var failKey = "myjd_direct_fail_" + localURL;
+                    var lastFail = 0;
+                    try {
+                        lastFail = parseInt((window.localStorage && window.localStorage.getItem(failKey)) || "0", 10) || 0;
+                    } catch (e) {}
+                    if (lastFail && (Date.now() - lastFail) < 30 * 60 * 1000) {
+                        def.resolve(self.devices[device.id]);
+                        return;
                     }
 
                     var pingCall = self.jdAPICore.localDeviceCall(localURL, device.id, "/device/ping", [], undefined, PING_TIMEOUT);
                     pingCall.done(function () {
+                        try {
+                            if (window.localStorage) window.localStorage.removeItem(failKey);
+                        } catch (e) {}
                         if (bestLocalUrl === undefined || (localURL !== undefined && localURL.indexOf("127.0.0.1") !== -1 || localURL.indexOf("127-0-0-1.mydns.") !== -1)) {
                             bestLocalUrl = localURL;
                             self.devices[device.id].setLocalURL(localURL);
@@ -1292,6 +1303,9 @@ define("deviceController", ["device"], function (JDAPIDevice) {
                         def.resolve(self.devices[device.id]);
                     });
                     pingCall.fail(function () {
+                        try {
+                            if (window.localStorage) window.localStorage.setItem(failKey, String(Date.now()));
+                        } catch (e) {}
                         def.resolve(self.devices[device.id]);
                     });
                 });

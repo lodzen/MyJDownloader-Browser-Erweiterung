@@ -815,7 +815,7 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "                <div ng-if=\"!controlRequestRunning\">\n" +
     "                    <button ng-if=\"deviceStatus.state === states.STOPPED_STATE || deviceStatus.state === states.IDLE || deviceStatus.state === states.PAUSE  || deviceStatus.state === states.RUNNING || deviceStatus.state === states.STOPPING\"\n" +
     "                            class=\"btn btn-sm\" title=\"{{'ui_my_device_start' | translate}}\"\n" +
-    "                            ng-disabled=\"deviceStatus.state === states.RUNNING || deviceStatus.state === states.PAUSE\"\n" +
+    "                            ng-disabled=\"deviceStatus.state === states.RUNNING\"\n" +
     "                            ng-click=\"start()\" ng-class=\"{'activeAction': deviceStatus.state === states.RUNNING }\">\n" +
     "                        <i\n" +
     "                                class=\"fa fa-play\"\n" +

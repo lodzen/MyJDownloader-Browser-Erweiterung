@@ -74,6 +74,11 @@ angular.module('myjdWebextensionApp')
         }, 2000);
 
         $scope.start = function () {
+            if ($scope.deviceStatus.state === $scope.states.PAUSE) {
+                // resuming a paused controller is unpausing
+                $scope.pause(false);
+                return;
+            }
             if (!$scope.controlRequestRunning) {
                 $scope.controlRequestRunning = true;
                 $scope.deviceStatus.state = $scope.states.RUNNING;
@@ -94,7 +99,7 @@ angular.module('myjdWebextensionApp')
                 $scope.controlRequestRunning = true;
                 $scope.deviceStatus.state = pause ? $scope.states.PAUSE : $scope.states.RUNNING;
 
-                BackgroundScriptService.sendApiRequest($scope.device, "/downloadcontroller/pause", (pause | false)).then(function (result) {
+                BackgroundScriptService.sendApiRequest($scope.device, "/downloadcontroller/pause", pause).then(function (result) {
                     if (result.data && result.data.error) {
                         handleApiError(result.data.error);
                     } else {
