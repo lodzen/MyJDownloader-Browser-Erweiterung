@@ -312,6 +312,12 @@ define("coreRequest", ["coreCrypto", "coreCryptoUtils"], function (CoreCrypto, C
                                 filter.reject({
                                     type: "TIMEOUT"
                                 });
+                            } else if (error.statusText === "abort") {
+                                // superseded/cancelled requests are not a
+                                // connectivity signal - must not count as offline
+                                filter.reject({
+                                    type: "ABORTED"
+                                });
                             } else {
                                 filter.reject({
                                     type: "UNKNOWN_ERROR"

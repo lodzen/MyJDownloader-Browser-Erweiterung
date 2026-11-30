@@ -65,6 +65,10 @@ angular.module('myjdWebextensionApp')
                     $scope.deviceStatus = result;
                 });
             } else if (data && data.error) {
+                if (data.error.type === 'ABORTED') {
+                    // superseded/cancelled request - no connectivity signal, ignore
+                    return;
+                }
                 var networkFailure = data.error && (data.error.status === 0 || data.error.type === undefined || data.error.type === 'CONNECTION_REFUSED' || data.error.type === 'TIMEOUT' || data.error.type === 'UNKNOWN_ERROR');
                 digestNow(function () {
                     $scope.deviceOffline = data.error && (data.error.type === 'OFFLINE' || networkFailure);
