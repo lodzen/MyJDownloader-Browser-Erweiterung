@@ -168,12 +168,18 @@ angular.module('myjdWebextensionApp')
             return registerDevicePollListener(deviceId, callback);
         }
 
+        const devicePollsInFlight = {};
+
         function devicePoll(device) {
-            return $q(function (resolve, reject) {
-                if (!device || !device.id) {
-                    reject({ error: "invalid_device" });
-                    return;
-                }
+            if (!device || !device.id) {
+                return $q.reject({ error: "invalid_device" });
+            }
+            // several pollers (2s interval, long-poll loop, one-time poll) may
+            // overlap - share a single in-flight request per device
+            if (devicePollsInFlight[device.id]) {
+                return devicePollsInFlight[device.id];
+            }
+            const pollPromise = $q(function (resolve, reject) {
                 myjdDeviceClientFactory.get(device).getAggregatedNumbers().done(function (stats) {
                     const payload = { data: interpretAggregatedNumbers(stats) };
                     notifyDevicePoll(device.id, payload);
@@ -181,10 +187,16 @@ angular.module('myjdWebextensionApp')
                 }).fail(function (error) {
                     const payload = { error: error };
                     notifyDevicePoll(device.id, payload);
-                    notifyApiError(error);
+                    // poll failures are per-device background noise - the device
+                    // panel displays them, no global api-error notification
                     reject(payload);
                 });
             });
+            devicePollsInFlight[device.id] = pollPromise;
+            pollPromise.finally(function () {
+                delete devicePollsInFlight[device.id];
+            });
+            return pollPromise;
         }
 
         function startDevicePoll(device, interval) {

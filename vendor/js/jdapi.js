@@ -899,7 +899,21 @@ define("device",[], function() {
 		call: function(action, params, localModeCallback) {
 			if (this.localURL) {
 				if(localModeCallback)	localModeCallback(true);
-				return this.jdAPICore.localDeviceCall(this.localURL, this.deviceId, action, params, this.rsaPublicKey);
+				var device = this;
+				var req = this.jdAPICore.localDeviceCall(this.localURL, this.deviceId, action, params, this.rsaPublicKey);
+				req.done(function() {
+					device._localFailCount = 0;
+				});
+				req.fail(function() {
+					device._localFailCount = (device._localFailCount || 0) + 1;
+					if (device._localFailCount >= 3) {
+						// direct connection appears dead - fall back to the relay,
+						// a later successful probe may re-enable local mode
+						device.localURL = null;
+						device._localFailCount = 0;
+					}
+				});
+				return req;
 			} else {
 				if(localModeCallback)	localModeCallback(false);
 				return this.jdAPICore.deviceCall(this.deviceId, action, params , this.rsaPublicKey);

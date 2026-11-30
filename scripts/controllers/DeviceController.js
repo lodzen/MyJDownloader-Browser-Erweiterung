@@ -66,7 +66,7 @@ angular.module('myjdWebextensionApp')
                 });
             } else if (data && data.error) {
                 digestNow(function () {
-                    $scope.deviceOffline = data.error && data.error.type === 'OFFLINE';
+                    $scope.deviceOffline = data.error && (data.error.type === 'OFFLINE' || data.error.status === 0 || data.error.type === undefined);
                 });
                 handleApiError(data.error);
             }
