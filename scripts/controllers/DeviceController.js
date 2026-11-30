@@ -1,7 +1,7 @@
 "use strict"
 
 angular.module('myjdWebextensionApp')
-    .controller('DeviceCtrl', ['$scope', '$timeout', '$interval', 'StringUtilsService', 'ApiErrorService', 'BackgroundScriptService', function ($scope, $timeout, $interval, StringUtilsService, ApiErrorService, BackgroundScriptService) {
+    .controller('DeviceCtrl', ['$scope', '$timeout', '$interval', 'StringUtilsService', 'ApiErrorService', 'ExtensionI18nService', 'BackgroundScriptService', function ($scope, $timeout, $interval, StringUtilsService, ApiErrorService, ExtensionI18nService, BackgroundScriptService) {
         var deviceCtrl = this;
 
         var states = {
@@ -65,10 +65,24 @@ angular.module('myjdWebextensionApp')
                     $scope.deviceStatus = result;
                 });
             } else if (data && data.error) {
+                var networkFailure = data.error && (data.error.status === 0 || data.error.type === undefined || data.error.type === 'CONNECTION_REFUSED' || data.error.type === 'TIMEOUT' || data.error.type === 'UNKNOWN_ERROR');
                 digestNow(function () {
-                    $scope.deviceOffline = data.error && (data.error.type === 'OFFLINE' || data.error.status === 0 || data.error.type === undefined);
+                    $scope.deviceOffline = data.error && (data.error.type === 'OFFLINE' || networkFailure);
                 });
-                handleApiError(data.error);
+                if (networkFailure) {
+                    // a dead direct connection / unreachable device is the fastest
+                    // indicator that the device is gone - show the offline state
+                    // immediately instead of waiting for server-side propagation
+                    digestNow(function () {
+                        $scope.error = { message: ExtensionI18nService.getMessage('ui_my_device_offline') };
+                    });
+                    if (!$scope.deviceUnreachableNotified) {
+                        $scope.deviceUnreachableNotified = true;
+                        $scope.$emit('myjd-device-unreachable', $scope.device && $scope.device.id);
+                    }
+                } else {
+                    handleApiError(data.error);
+                }
             }
         });
 
@@ -78,8 +92,8 @@ angular.module('myjdWebextensionApp')
         var offlineTickCount = 0;
         var intervalPromise = $interval(function () {
             if ($scope.deviceOffline) {
-                // device is offline - probe rarely instead of hammering every 2s
-                offlineTickCount = (offlineTickCount + 1) % 15;
+                // device is offline - probe every ~10s instead of hammering every 2s
+                offlineTickCount = (offlineTickCount + 1) % 5;
                 if (offlineTickCount !== 0) {
                     return;
                 }

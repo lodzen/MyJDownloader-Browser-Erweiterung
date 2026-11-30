@@ -129,8 +129,15 @@ angular.module('myjdWebextensionApp')
             return myjd.connect(credentials);
         }
 
+        var deviceListInFlight = null;
+
         function getDevices() {
-            return $q(function (resolve, reject) {
+            // concurrent callers (init, periodic refresh, message handlers)
+            // share one in-flight request instead of duplicating it
+            if (deviceListInFlight) {
+                return deviceListInFlight;
+            }
+            deviceListInFlight = $q(function (resolve, reject) {
                 myjd.getDeviceList().then(function (result) {
                     const devices = extractDevices(result);
                     const payload = { data: { devices: devices } };
@@ -142,6 +149,13 @@ angular.module('myjdWebextensionApp')
                     reject(payload);
                 });
             });
+            // not .finally(): its derived promise would inherit the rejection
+            // and surface as an unhandled rejection - .then(fn, fn) swallows it
+            deviceListInFlight.then(clearDeviceListInFlight, clearDeviceListInFlight);
+            function clearDeviceListInFlight() {
+                deviceListInFlight = null;
+            }
+            return deviceListInFlight;
         }
 
         function addLink(device, addLinkQuery) {
@@ -193,9 +207,12 @@ angular.module('myjdWebextensionApp')
                 });
             });
             devicePollsInFlight[device.id] = pollPromise;
-            pollPromise.finally(function () {
+            // not .finally(): its derived promise would inherit the rejection
+            // and surface as an unhandled rejection - .then(fn, fn) swallows it
+            pollPromise.then(clearDevicePollInFlight, clearDevicePollInFlight);
+            function clearDevicePollInFlight() {
                 delete devicePollsInFlight[device.id];
-            });
+            }
             return pollPromise;
         }
 

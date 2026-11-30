@@ -8,11 +8,27 @@
  * Controller of the myjdWebextensionApp
  */
 angular.module('myjdWebextensionApp')
-    .controller('ConnectedCtrl', ['$scope', 'ExtensionMessagingService', 'ApiErrorService', '$timeout', 'StorageService', 'BackgroundScriptService', function ($scope, ExtensionMessagingService, ApiErrorService, $timeout, storageService, BackgroundScriptService) {
+    .controller('ConnectedCtrl', ['$scope', 'ExtensionMessagingService', 'ApiErrorService', '$timeout', '$interval', 'StorageService', 'BackgroundScriptService', function ($scope, ExtensionMessagingService, ApiErrorService, $timeout, $interval, storageService, BackgroundScriptService) {
         $scope.autoGrabberState = {
             isActive: false,
             activeTabs: []
         };
+
+        // the server list is authoritative: a device failing its direct poll
+        // is removed instantly, and the next listdevices refresh re-adds it
+        // as soon as the array contains it again - no artificial suppression
+        $scope.$on('myjd-device-unreachable', function (event, deviceId) {
+            if (!deviceId) return;
+            $timeout(function () {
+                var before = ($scope.devices || []).length;
+                $scope.devices = ($scope.devices || []).filter(function (device) {
+                    return device.id !== deviceId;
+                });
+                if ($scope.devices.length !== before) {
+                    storageService.set(storageService.STORAGE_DEVICE_LIST_KEY, $scope.devices);
+                }
+            }, 0);
+        });
 
         var onDeviceListResult = function (result) {
             $timeout(function () {
@@ -26,7 +42,7 @@ angular.module('myjdWebextensionApp')
                         $scope.initializing = false;
                         if ($.isArray(result.data.devices)) {
                             $scope.devices = result.data.devices;
-                            storageService.set(storageService.STORAGE_DEVICE_LIST_KEY, result.data.devices);
+                            storageService.set(storageService.STORAGE_DEVICE_LIST_KEY, $scope.devices);
                         }
                     }, 0);
                 }
@@ -55,10 +71,12 @@ angular.module('myjdWebextensionApp')
 
         $scope.autograbberRunning = false;
 
-        var updateDevices = function () {
-            $timeout(function () {
-                $scope.initializing = true;
-            }, 0);
+        var updateDevices = function (silent) {
+            if (!silent) {
+                $timeout(function () {
+                    $scope.initializing = true;
+                }, 0);
+            }
             BackgroundScriptService.getDevices().then(function (result) {
                 if (result && result.data) {
                     onDeviceListResult(result);
@@ -87,6 +105,15 @@ angular.module('myjdWebextensionApp')
         };
 
         updateDevices();
+
+        // keep the device list in sync while the popup is open - devices
+        // appear and disappear without requiring a reopen
+        var deviceListRefreshInterval = $interval(function () {
+            updateDevices(true);
+        }, 15000);
+        $scope.$on('$destroy', function () {
+            $interval.cancel(deviceListRefreshInterval);
+        });
 
         var viewStates = {
             JD_LIST: "JD_LIST",

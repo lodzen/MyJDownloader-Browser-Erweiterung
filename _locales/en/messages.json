@@ -498,5 +498,8 @@
   },
   "button_i_am_no_robot": {
     "message": "I am no robot"
+  },
+  "ui_my_device_offline": {
+    "message": "Device is offline or unreachable."
   }
 }
