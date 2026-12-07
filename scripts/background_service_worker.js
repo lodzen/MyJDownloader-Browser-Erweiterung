@@ -32,7 +32,7 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 
 // Also initialize immediately (for when service worker wakes up)
-initializeState();
+const stateInitializationPromise = initializeState();
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') {
@@ -307,6 +307,13 @@ async function initializeState() {
 }
 
 function handleClickAndLoadRequest(details) {
+  const clonedDetails = cloneRequestDetails(details);
+  stateInitializationPromise
+    .then(() => handleInitializedClickAndLoadRequest(clonedDetails))
+    .catch((error) => console.warn('Failed to handle ClickAndLoad request', error));
+}
+
+function handleInitializedClickAndLoadRequest(details) {
   if (!shouldProcessClickAndLoad(details.url)) {
     return;
   }
@@ -325,8 +332,7 @@ function handleClickAndLoadRequest(details) {
   }
 
   if (isFlashAddPath(path) || isFlashAddCryptedPath(path)) {
-    const clonedDetails = cloneRequestDetails(details);
-    queueMicrotask(() => processFlashAddRequest(clonedDetails));
+    queueMicrotask(() => processFlashAddRequest(details));
   }
 }
 
@@ -1242,27 +1248,52 @@ function handleToolbarMessage(message, sender, sendResponse) {
       handleDevicesPull(message, sender, sendResponse);
       return true; // Keep channel open for async response
     case 'link-info':
-      sendResponse({ data: getQueueForTab(data) });
-      return false;
+      stateInitializationPromise.then(() => {
+        sendResponse({ data: getQueueForTab(data) });
+      });
+      return true;
     case 'remove-all-requests': {
-      const tabId = data.tabId ?? sender.tab?.id;
-      if (tabId === undefined) {
-        clearAllRequestQueues();
-      } else {
-        clearRequestQueue(tabId);
-      }
-      sendResponse({});
-      return false;
+      stateInitializationPromise.then(() => {
+        const tabId = data.tabId;
+        if (tabId === undefined) {
+          clearAllRequestQueues();
+        } else {
+          clearRequestQueue(tabId);
+        }
+        sendResponse({});
+      });
+      return true;
+    }
+    case 'remove-requests': {
+      stateInitializationPromise.then(() => {
+        const tabId = data.tabId;
+        const requestIds = Array.isArray(data.requestIds) ? data.requestIds : [];
+        if (requestIds.length === 0) {
+          sendResponse({ data: false });
+          return;
+        }
+        if (tabId === undefined) {
+          removeRequestsFromAllQueues(requestIds);
+        } else {
+          removeRequestsFromQueue(tabId, requestIds);
+        }
+        persistQueue().then(() => {
+          sendResponse({ data: true });
+        });
+      });
+      return true;
     }
     case 'remove-request': {
-      const tabId = data.tabId ?? sender.tab?.id;
-      if (tabId === undefined) {
-        removeRequestFromAllQueues(data.requestId);
-      } else {
-        removeRequestFromQueue(tabId, data.requestId);
-      }
-      sendResponse({});
-      return false;
+      stateInitializationPromise.then(() => {
+        const tabId = data.tabId;
+        if (tabId === undefined) {
+          removeRequestFromAllQueues(data.requestId);
+        } else {
+          removeRequestFromQueue(tabId, data.requestId);
+        }
+        sendResponse({});
+      });
+      return true;
     }
     case 'tab-contentscript-injected':
       // The toolbar content script loads on every page - the request queue
@@ -1273,9 +1304,7 @@ function handleToolbarMessage(message, sender, sendResponse) {
       return false;
     case 'close-in-page-toolbar': {
       const tabId = data.tabId ?? sender.tab?.id;
-      if (tabId === undefined) {
-        clearAllRequestQueues();
-      } else {
+      if (tabId !== undefined) {
         closeInPageToolbar(tabId);
       }
       sendResponse({});
@@ -1336,14 +1365,28 @@ function clearRequestQueue(tabId) {
   persistQueue();
 }
 
-function removeRequestFromQueue(tabId, requestId) {
+function removeRequestsFromQueue(tabId, requestIds) {
   const normalizedId = normalizeTabId(tabId);
-  if (normalizedId === undefined) {
-    return;
+  if (normalizedId === undefined || !Array.isArray(requestIds) || requestIds.length === 0) {
+    return false;
   }
   const queue = REQUEST_QUEUE[normalizedId] || [];
-  REQUEST_QUEUE[normalizedId] = queue.filter((request) => request.id !== requestId);
+  const idsToRemove = new Set(requestIds);
+  const filtered = queue.filter((request) => !idsToRemove.has(request.id));
+  if (filtered.length === queue.length) {
+    return false;
+  }
+  if (filtered.length === 0) {
+    delete REQUEST_QUEUE[normalizedId];
+  } else {
+    REQUEST_QUEUE[normalizedId] = filtered;
+  }
   notifyQueueChanged(normalizedId);
+  return true;
+}
+
+function removeRequestFromQueue(tabId, requestId) {
+  removeRequestsFromQueue(tabId, [requestId]);
   persistQueue();
 }
 
@@ -1358,21 +1401,36 @@ function clearAllRequestQueues() {
   persistQueue();
 }
 
-function removeRequestFromAllQueues(requestId) {
+function removeRequestsFromAllQueues(requestIds) {
+  if (!Array.isArray(requestIds) || requestIds.length === 0) {
+    return false;
+  }
+  const idsToRemove = new Set(requestIds);
+  let removed = false;
   Object.keys(REQUEST_QUEUE).forEach((key) => {
     const queue = REQUEST_QUEUE[key];
     if (!Array.isArray(queue)) {
       return;
     }
-    const filtered = queue.filter((request) => request.id !== requestId);
+    const filtered = queue.filter((request) => !idsToRemove.has(request.id));
     if (filtered.length !== queue.length) {
-      REQUEST_QUEUE[key] = filtered;
+      removed = true;
+      if (filtered.length === 0) {
+        delete REQUEST_QUEUE[key];
+      } else {
+        REQUEST_QUEUE[key] = filtered;
+      }
       const tabId = normalizeTabId(key);
       if (tabId !== undefined) {
         notifyQueueChanged(tabId);
       }
     }
   });
+  return removed;
+}
+
+function removeRequestFromAllQueues(requestId) {
+  removeRequestsFromAllQueues([requestId]);
   persistQueue();
 }
 
@@ -1382,8 +1440,6 @@ function closeInPageToolbar(tabId) {
     return;
   }
   sendTabMessage(normalizedId, { action: 'close-in-page-toolbar', tabId: normalizedId });
-  delete REQUEST_QUEUE[normalizedId];
-  persistQueue();
 }
 
 function addTextToRequestQueue(previewText, content, tab) {
@@ -1453,15 +1509,31 @@ function generateRequestId() {
 }
 
 function persistQueue() {
-  chrome.storage.local.set({ [REQUEST_QUEUE_STORAGE_KEY]: REQUEST_QUEUE });
-  updateQueueBadge();
-  try {
-    chrome.runtime.sendMessage({ action: 'link-info-update', tabId: 'all' }, () => {
-      if (chrome.runtime.lastError) {
-        // No extension page is listening - fine.
-      }
-    });
-  } catch (e) {}
+  const queueSnapshot = JSON.parse(JSON.stringify(REQUEST_QUEUE));
+  return new Promise((resolve) => {
+    const finish = () => {
+      updateQueueBadge();
+      try {
+        chrome.runtime.sendMessage({ action: 'link-info-update', tabId: 'all' }, () => {
+          if (chrome.runtime.lastError) {
+            // No extension page is listening - fine.
+          }
+        });
+      } catch (e) {}
+      resolve();
+    };
+
+    try {
+      chrome.storage.local.set({ [REQUEST_QUEUE_STORAGE_KEY]: queueSnapshot }, () => {
+        if (chrome.runtime.lastError) {
+          console.warn('Failed to persist request queue:', chrome.runtime.lastError);
+        }
+        finish();
+      });
+    } catch (e) {
+      finish();
+    }
+  });
 }
 
 function restoreQueue(savedQueue) {

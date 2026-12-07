@@ -164,6 +164,62 @@ angular.module('myjdWebextensionApp')
             return encodeURIComponent(device.id);
         };
 
+        $scope.openInWebInterface = function (event) {
+            if (event && event.preventDefault) {
+                event.preventDefault();
+            }
+            if ($scope.devicesStale !== true) {
+                openDeviceInWebInterface($scope.device);
+                return;
+            }
+            if ($scope.webInterfaceOpening) {
+                return;
+            }
+            $scope.webInterfaceOpening = true;
+            var finishOpening = function () {
+                $timeout(function () {
+                    $scope.webInterfaceOpening = false;
+                }, 0);
+            };
+            BackgroundScriptService.getDevices().then(function (result) {
+                var devices = result && result.data && Array.isArray(result.data.devices) ? result.data.devices : [];
+                openDeviceInWebInterface(findCurrentDevice(devices, $scope.device) || $scope.device);
+                finishOpening();
+            }, function () {
+                openDeviceInWebInterface($scope.device);
+                finishOpening();
+            });
+        };
+
+        function findCurrentDevice(devices, device) {
+            if (!device || !devices || devices.length === 0) {
+                return null;
+            }
+            var i;
+            for (i = 0; i < devices.length; i++) {
+                if (devices[i].id === device.id) {
+                    return devices[i];
+                }
+            }
+            var matchingNames = [];
+            for (i = 0; i < devices.length; i++) {
+                var typeMatches = !device.type || !devices[i].type || devices[i].type === device.type;
+                if (devices[i].name === device.name && typeMatches) {
+                    matchingNames.push(devices[i]);
+                }
+            }
+            return matchingNames.length === 1 ? matchingNames[0] : null;
+        }
+
+        function openDeviceInWebInterface(device) {
+            if (!device || !device.id) {
+                return;
+            }
+            chrome.tabs.create({
+                url: "https://my.jdownloader.org/?deviceId=" + $scope.getEncodedDeviceId(device) + "#webinterface:downloads"
+            });
+        }
+
         function handleApiError(error) {
             var apiError = ApiErrorService.createApiError(error);
             var readableError = ApiErrorService.createReadableApiError(apiError);

@@ -662,12 +662,17 @@ angular.module("myjdWebextensionApp").controller("AddLinksCtrl", [
       if ($scope.state.sending.state === $scope.requestStates.RUNNING) {
         return;
       }
+      var requestsToSend = ($scope.requests || []).slice(0);
       if ($scope.selection.device.id === $scope.SaveForLaterDevice.id) {
         saveOptionsAndHistory(function () {
-          addRequestsToSaveForLater($scope.requests, function () {
+          addRequestsToSaveForLater(requestsToSend, function () {
+            var idsToRemove = [];
+            $.each(requestsToSend, function (index, request) {
+              idsToRemove.push(request.id);
+            });
             $scope.clearAllOptionalValues();
             $scope.state.sending.state = $scope.requestStates.SUCCESS;
-            successClose([]);
+            successClose(idsToRemove);
           });
         });
       } else {
@@ -678,7 +683,7 @@ angular.module("myjdWebextensionApp").controller("AddLinksCtrl", [
         var addLinksQueries = [];
         var cnlQueries = [];
 
-        $.each($scope.requests, function (index, request) {
+        $.each(requestsToSend, function (index, request) {
           var query = {};
 
           if ($scope.selection.comment !== undefined) {
@@ -794,8 +799,8 @@ angular.module("myjdWebextensionApp").controller("AddLinksCtrl", [
 
             var donecallback = function () {
               var idsToRemove = [];
-              if ($scope.selection.removeAfterSend) {
-                $.each($scope.requests, function (index, request) {
+              if ($scope.showSaveForLater || $scope.selection.removeAfterSend) {
+                $.each(requestsToSend, function (index, request) {
                   idsToRemove.push(request.id);
                 });
               }

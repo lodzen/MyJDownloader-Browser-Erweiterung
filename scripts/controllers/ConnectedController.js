@@ -42,6 +42,7 @@ angular.module('myjdWebextensionApp')
                         $scope.initializing = false;
                         if ($.isArray(result.data.devices)) {
                             $scope.devices = result.data.devices;
+                            $scope.devicesMayBeStale = false;
                             storageService.set(storageService.STORAGE_DEVICE_LIST_KEY, $scope.devices);
                         }
                     }, 0);
@@ -123,6 +124,7 @@ angular.module('myjdWebextensionApp')
 
         $scope.viewstate = viewStates.JD_LIST;
         $scope.devices = [];
+        $scope.devicesMayBeStale = false;
         $scope.theme = window.myjdTheme ? window.myjdTheme.get() : 'auto';
         $scope.toggleTheme = function () {
             if (window.myjdTheme) {
@@ -225,6 +227,7 @@ angular.module('myjdWebextensionApp')
                         storageService.get(storageService.STORAGE_DEVICE_LIST_KEY, function (result) {
                             $timeout(function () {
                                 $scope.devices = result[storageService.STORAGE_DEVICE_LIST_KEY] || [];
+                                $scope.devicesMayBeStale = $scope.devices.length > 0;
                                 if ($scope.devices && $scope.devices.length > 0) {
                                     $scope.initializing = false;
                                 } else {

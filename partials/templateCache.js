@@ -775,7 +775,7 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "            </div>\n" +
     "        </div>\n" +
     "        <div style=\"margin-top: 6px\">\n" +
-    "            <my-device ng-if=\"isShowingJDList()\" ng-repeat=\"device in devices\" device=\"device\"></my-device>\n" +
+    "            <my-device ng-if=\"isShowingJDList()\" ng-repeat=\"device in devices\" device=\"device\" devices-stale=\"devicesMayBeStale\"></my-device>\n" +
     "        </div>\n" +
     "        <div ng-if=\"isShowingJDList() && devices.length === 1 && !initializing\" class=\"fillList\"><i\n" +
     "                class=\"fa fa-rocket\"></i></div>\n" +
@@ -804,7 +804,7 @@ angular.module('myjdWebextensionApp').run(['$templateCache', function($templateC
     "            <div class=\"col-md-8 deviceName pull-left\"><h4><a style=\"text-decoration:none\"\n" +
     "                                                              title=\"{{'ui_my_device_open_webinterface' | translate}}\"\n" +
     "                                                              href=\"https://my.jdownloader.org/?deviceId={{getEncodedDeviceId(device)}}#webinterface:downloads\"\n" +
-    "                                                              target=\"_blank\">{{device.name}}&nbsp;<i\n" +
+    "                                                              target=\"_blank\" ng-click=\"openInWebInterface($event)\">{{device.name}}&nbsp;<i\n" +
     "                    class=\"fa fa-external-link\"\n" +
     "                    aria-hidden=\"true\"></i></a></h4>\n" +
     "            </div>\n" +

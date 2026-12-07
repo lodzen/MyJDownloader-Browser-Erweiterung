@@ -223,18 +223,12 @@ angular.module("myjdWebextensionApp").controller("ToolbarCtrl", [
 
     $scope.$on(
       RequestQueueEventService.Events.ADD_LINKS_DIALOG_CLOSE,
-      function (event) {
+      function (event, idsToRemove) {
         $timeout(function () {
           $scope.state.success = true;
           $timeout(function () {
             resetScope();
-            closeDialog();
-            if ($scope.isPopup) {
-              chrome.runtime.sendMessage({
-                name: "close-me",
-                data: { tabId: instanceId },
-              });
-            }
+            closeDialog(idsToRemove);
           }, 800);
         }, 0);
       }
@@ -254,49 +248,71 @@ angular.module("myjdWebextensionApp").controller("ToolbarCtrl", [
       resetScope();
     };
 
-    function closeDialog() {
+    function closeDialog(idsToRemove) {
       $scope.closed = true;
-      chrome.runtime.sendMessage(
-        {
-          name: "myjd-toolbar",
-          action: "close-in-page-toolbar",
-          data: { tabId: instanceId },
-        },
-        function (response) {
-          if (chrome.runtime.lastError != null) {
-            console.log(chrome.runtime.lastError.message);
-          }
-        }
-      );
 
-      chrome.runtime.sendMessage(
-        {
+      removeRequestsBeforeClose(idsToRemove, function () {
+        chrome.runtime.sendMessage(
+          {
+            name: "myjd-toolbar",
+            action: "close-in-page-toolbar",
+            data: { tabId: instanceId },
+          },
+          function (response) {
+            if (chrome.runtime.lastError != null) {
+              console.log(chrome.runtime.lastError.message);
+            }
+          }
+        );
+
+        if (
+          window.parent == window &&
+          chrome.runtime
+            .getURL("toolbar.html")
+            .indexOf(window.location.origin) !== -1
+        ) {
+          // we are an add links popup and need to close ourselves (otherwise content script will remove the iframe we are in)
+          chrome.runtime.sendMessage({
+            name: "close-me",
+            data: { tabId: instanceId },
+          });
+        }
+
+        if (isExtensionPopup()) {
+          window.close();
+        }
+      });
+    }
+
+    function removeRequestsBeforeClose(idsToRemove, callback) {
+      var message;
+      if (Array.isArray(idsToRemove)) {
+        if (idsToRemove.length === 0) {
+          callback();
+          return;
+        }
+        message = {
+          name: "myjd-toolbar",
+          action: "remove-requests",
+          data: { tabId: instanceId, requestIds: idsToRemove },
+        };
+      } else {
+        message = {
           name: "myjd-toolbar",
           action: "remove-all-requests",
           data: { tabId: instanceId },
-        },
-        function (response) {
+        };
+      }
+
+      try {
+        chrome.runtime.sendMessage(message, function () {
           if (chrome.runtime.lastError != null) {
             console.log(chrome.runtime.lastError.message);
           }
-        }
-      );
-
-      if (
-        window.parent == window &&
-        chrome.runtime
-          .getURL("toolbar.html")
-          .indexOf(window.location.origin) !== -1
-      ) {
-        // we are an add links popup and need to close ourselves (otherwise content script will remove the iframe we are in)
-        chrome.runtime.sendMessage({
-          name: "close-me",
-          data: { tabId: instanceId },
+          callback();
         });
-      }
-
-      if (isExtensionPopup()) {
-        window.close();
+      } catch (e) {
+        callback();
       }
     }
 

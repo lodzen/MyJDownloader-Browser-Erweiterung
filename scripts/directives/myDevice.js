@@ -5,7 +5,8 @@ angular.module('myjdWebextensionApp')
         return {
             controller: 'DeviceCtrl',
             scope: {
-                device: '='
+                device: '=',
+                devicesStale: '=?'
             },
             templateUrl: 'partials/directives/mydevice.html'
         };
